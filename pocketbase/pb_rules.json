@@ -1,0 +1,11 @@
+[
+    {
+        "name": "email_opens",
+        "type": "base",
+        "listRule": "@request.auth.id != \"\"",
+        "viewRule": "@request.auth.id != \"\"",
+        "createRule": "",
+        "updateRule": "",
+        "deleteRule": "@request.auth.id != \"\""
+    }
+]

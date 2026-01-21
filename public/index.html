@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Tracking - Pixel Generator</title>
+  <meta name="description" content="Generate tracking pixels for email outreach campaigns">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/pocketbase@0.21.0/dist/pocketbase.umd.js"></script>
+</head>
+
+<body>
+  <div class="container">
+    <!-- Login Screen -->
+    <div id="login-screen" class="card">
+      <div class="card-header">
+        <div class="logo">
+          <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+            <polyline points="22,6 12,13 2,6"></polyline>
+          </svg>
+          <h1>Email Tracking</h1>
+        </div>
+        <p class="subtitle">Sign in to continue</p>
+      </div>
+
+      <form id="login-form" class="form">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com" autocomplete="email" required>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password"
+            required>
+        </div>
+
+        <div id="login-error" class="error-message" style="display: none;"></div>
+
+        <button type="submit" class="btn btn-primary" id="login-btn">
+          <span class="btn-text">Sign In</span>
+          <span class="btn-loading" style="display: none;">
+            <span class="spinner"></span>
+            Signing in...
+          </span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Pixel Generator Screen -->
+    <div id="generator-screen" class="card" style="display: none;">
+      <div class="card-header">
+        <div class="header-row">
+          <div class="logo">
+            <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            <h1>Email Tracking</h1>
+          </div>
+          <button id="logout-btn" class="btn btn-secondary btn-small">
+            Logout
+          </button>
+        </div>
+        <p class="subtitle">Generate tracking pixels for your emails</p>
+      </div>
+
+      <form id="generator-form" class="form">
+        <div class="form-group">
+          <label for="recipient-email">Recipient Email</label>
+          <input type="email" id="recipient-email" name="recipient-email" placeholder="recipient@example.com" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="16"></line>
+            <line x1="8" y1="12" x2="16" y2="12"></line>
+          </svg>
+          Generate Tracking Pixel
+        </button>
+      </form>
+
+      <div id="result" class="result" style="display: none;">
+        <div class="result-header">
+          <h3>Tracking Pixel Tag</h3>
+          <span id="result-timestamp" class="timestamp"></span>
+        </div>
+
+        <div class="code-block">
+          <pre id="generated-code"></pre>
+        </div>
+
+        <button id="copy-btn" class="btn btn-secondary">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span id="copy-text">Copy to Clipboard</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initialize Pocketbase client
+    const pbUrl = window.location.hostname === 'localhost'
+      ? 'http://localhost:8090'
+      : window.location.origin.replace(/:\d+$/, ':8090');
+    const pb = new PocketBase(pbUrl);
+
+    // DOM Elements
+    const loginScreen = document.getElementById('login-screen');
+    const generatorScreen = document.getElementById('generator-screen');
+    const loginForm = document.getElementById('login-form');
+    const loginError = document.getElementById('login-error');
+    const loginBtn = document.getElementById('login-btn');
+    const generatorForm = document.getElementById('generator-form');
+    const logoutBtn = document.getElementById('logout-btn');
+    const resultDiv = document.getElementById('result');
+    const generatedCode = document.getElementById('generated-code');
+    const resultTimestamp = document.getElementById('result-timestamp');
+    const copyBtn = document.getElementById('copy-btn');
+    const copyText = document.getElementById('copy-text');
+
+    // Check authentication on page load
+    function checkAuth() {
+      if (pb.authStore.isValid) {
+        showGenerator();
+      } else {
+        showLogin();
+      }
+    }
+
+    function showLogin() {
+      loginScreen.style.display = 'block';
+      generatorScreen.style.display = 'none';
+    }
+
+    function showGenerator() {
+      loginScreen.style.display = 'none';
+      generatorScreen.style.display = 'block';
+    }
+
+    function showError(message) {
+      loginError.textContent = message;
+      loginError.style.display = 'block';
+    }
+
+    function hideError() {
+      loginError.style.display = 'none';
+    }
+
+    function setLoading(loading) {
+      const btnText = loginBtn.querySelector('.btn-text');
+      const btnLoading = loginBtn.querySelector('.btn-loading');
+
+      if (loading) {
+        btnText.style.display = 'none';
+        btnLoading.style.display = 'flex';
+        loginBtn.disabled = true;
+      } else {
+        btnText.style.display = 'block';
+        btnLoading.style.display = 'none';
+        loginBtn.disabled = false;
+      }
+    }
+
+    // Login handler
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+      setLoading(true);
+
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+
+      try {
+        // Authenticate as superuser (admin)
+        await pb.collection('_superusers').authWithPassword(email, password);
+        showGenerator();
+      } catch (error) {
+        showError('Invalid email or password. Please try again.');
+        document.getElementById('password').value = '';
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Logout handler
+    logoutBtn.addEventListener('click', () => {
+      pb.authStore.clear();
+      resultDiv.style.display = 'none';
+      showLogin();
+    });
+
+    // Generate tracking pixel
+    generatorForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const recipientEmail = document.getElementById('recipient-email').value;
+      const timestamp = Date.now();
+      const uniqueId = `${recipientEmail}_${timestamp}`;
+
+      // Get the base URL for the tracking pixel
+      const baseUrl = window.location.origin;
+      const trackingUrl = `${baseUrl}/track/${uniqueId}`;
+
+      // Generate the HTML tag
+      const imgTag = `<img src="${trackingUrl}" width="1" height="1" style="display:none;" alt="" />`;
+
+      // Display the result
+      generatedCode.textContent = imgTag;
+
+      // Format timestamp
+      const date = new Date(timestamp);
+      resultTimestamp.textContent = date.toLocaleString();
+
+      // Show result section
+      resultDiv.style.display = 'block';
+
+      // Reset copy button
+      copyText.textContent = 'Copy to Clipboard';
+      copyBtn.classList.remove('copied');
+    });
+
+    // Copy to clipboard
+    copyBtn.addEventListener('click', async () => {
+      const code = generatedCode.textContent;
+
+      try {
+        await navigator.clipboard.writeText(code);
+        copyText.textContent = 'Copied!';
+        copyBtn.classList.add('copied');
+
+        // Reset after 2 seconds
+        setTimeout(() => {
+          copyText.textContent = 'Copy to Clipboard';
+          copyBtn.classList.remove('copied');
+        }, 2000);
+      } catch (error) {
+        // Fallback for older browsers
+        const textArea = document.createElement('textarea');
+        textArea.value = code;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+
+        copyText.textContent = 'Copied!';
+        copyBtn.classList.add('copied');
+
+        setTimeout(() => {
+          copyText.textContent = 'Copy to Clipboard';
+          copyBtn.classList.remove('copied');
+        }, 2000);
+      }
+    });
+
+    // Initialize
+    checkAuth();
+  </script>
+</body>
+
+</html>
